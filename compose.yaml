@@ -43,13 +43,56 @@ services:
       <<: *health
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ' 200 ' <&3"]
 
+  # Needs the secrets that `make up` generates.
+  controller:
+    build: ./controller
+    image: incident-mode-controller
+    mem_limit: 128m
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+      OVERRIDE_TOKEN: ${OVERRIDE_TOKEN:-}
+      GRAFANA_TOKEN_FILE: /data/grafana-token
+    volumes:
+      - controller-data:/data
+      - ./alloy:/alloy:ro
+      - ./alloy/rendered:/alloy/rendered
+    depends_on:
+      alloy:
+        condition: service_healthy
+      grafana-init:
+        condition: service_completed_successfully
+
+  grafana-init:
+    image: incident-mode-controller
+    build: ./controller
+    mem_limit: 64m
+    command: ["python", "-m", "app.grafana_token"]
+    environment:
+      GRAFANA_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GRAFANA_TOKEN_FILE: /data/grafana-token
+    volumes:
+      - controller-data:/data
+    healthcheck:
+      disable: true
+    depends_on:
+      grafana:
+        condition: service_healthy
+
   grafana:
     image: grafana/grafana:${GRAFANA_VERSION:?}
     mem_limit: 768m
     ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-not-set-run-make-up}
     volumes:
       - grafana-data:/var/lib/grafana
       - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/alerting:/etc/grafana/provisioning/alerting:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
     healthcheck:
       <<: *health
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
@@ -125,6 +168,7 @@ services:
 
 volumes:
   alloy-data:
+  controller-data:
   grafana-data:
   prometheus-data:
   loki-data:

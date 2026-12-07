@@ -146,11 +146,15 @@ def main() -> None:
         max_active=int(env.get("MAX_ACTIVE", 2)),
     )
     annotations = None
-    if env.get("GRAFANA_TOKEN"):
+    token = env.get("GRAFANA_TOKEN", "")
+    token_file = env.get("GRAFANA_TOKEN_FILE")
+    if not token and token_file and Path(token_file).exists():
+        token = Path(token_file).read_text().strip()
+    if token:
         url = env.get("GRAFANA_URL", "http://grafana:3000")
-        annotations = Annotations(url, env["GRAFANA_TOKEN"])
+        annotations = Annotations(url, token)
     else:
-        log.warning("GRAFANA_TOKEN not set: annotations are off")
+        log.warning("no Grafana token: annotations are off")
     data.mkdir(parents=True, exist_ok=True)
     controller = Controller(machine, data / "applied.json", apply_modes, annotations)
     worker = threading.Thread(target=controller.run, args=(threading.Event(),), daemon=True)
