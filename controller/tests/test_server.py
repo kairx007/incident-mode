@@ -18,6 +18,7 @@ class World:
         self.path = path
         self.now = 1000.0
         self.applied, self.backfills, self.notes = [], [], []
+        self.trace_backfills, self.delays = [], []
         self.fail_apply = False
         self.controller = self.build()
 
@@ -29,9 +30,14 @@ class World:
             self.apply,
             self,
             backfill=lambda service, end: self.backfills.append((service, end)),
-            schedule=lambda delay, fn: fn(),
+            trace_backfill=lambda service, end: self.trace_backfills.append((service, end)),
+            schedule=self.schedule,
             clock=lambda: self.now,
         )
+
+    def schedule(self, delay, fn):
+        self.delays.append(delay)
+        fn()
 
     def apply(self, services):
         if self.fail_apply:
@@ -65,6 +71,17 @@ def test_backfill_ends_after_the_apply_succeeds_not_at_the_alert(world):
     assert world.backfills == [("payment", 1035)]
     world.controller.reconcile()
     assert len(world.applied) == 1 and len(world.backfills) == 1
+
+
+def test_traces_are_backfilled_twice_over_the_same_window(world):
+    world.controller.fire("payment", "a")
+    world.controller.reconcile()
+    assert world.backfills == [("payment", 1005)]
+    assert world.trace_backfills == [("payment", 1005)] * 2
+    assert world.delays == [10, 10, 60]
+    text = world.controller.metrics()
+    assert "incident_mode_log_backfill_runs_total" in text
+    assert "incident_mode_trace_backfill_runs_total" in text
 
 
 def test_revert_applies_closes_annotation_and_counts(world):

@@ -10,6 +10,17 @@ distributor:
         http:
           endpoint: 0.0.0.0:4318
 
+# Search stops this far short of "now" (default 30s), which would hide the traces
+# from just before an alert from the backfill.
+query_frontend:
+  query_end_cutoff: 1s
+
+# A span older than this when it arrives gets its search time range clipped
+# (default 2m). Backfilled traces are up to about 10 minutes old.
+live_store:
+  wal:
+    ingestion_time_range_slack: 15m
+
 storage:
   trace:
     backend: local

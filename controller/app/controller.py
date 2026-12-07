@@ -13,7 +13,10 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from .backfill_logs import backfill_logs, metrics_text
+from .backfill_logs import backfill_logs
+from .backfill_logs import metrics_text as log_metrics
+from .backfill_traces import backfill_traces
+from .backfill_traces import metrics_text as trace_metrics
 from .state import StateMachine
 
 # The backfill window ends this long after the apply step succeeds, so DEBUG
@@ -21,6 +24,9 @@ from .state import StateMachine
 BACKFILL_MARGIN = 5
 # Extra wait before querying, so those lines have reached the buffer Loki.
 BACKFILL_SETTLE = 5
+# Traces get one more pass this long after the first one finishes, for those
+# that were not yet searchable in the buffer Tempo.
+TRACE_SECOND_PASS = 60
 
 log = logging.getLogger(__name__)
 
@@ -40,6 +46,7 @@ class Controller:
         annotations=None,
         *,
         backfill=backfill_logs,
+        trace_backfill=backfill_traces,
         schedule=_later,
         clock=time.time,
     ):
@@ -48,6 +55,7 @@ class Controller:
         self.apply = apply
         self.annotations = annotations
         self.backfill = backfill
+        self.trace_backfill = trace_backfill
         self.schedule = schedule
         self.clock = clock
         self.counts = Counter()
@@ -112,7 +120,7 @@ class Controller:
             self.counts["on", service] += 1
         self._save()
         # After a restart this repeats the backfill with the original switch
-        # time; backfill_logs skips lines it has already copied.
+        # time; both backfills skip what they have already copied.
         for service in (started if self._synced else wanted):
             self._schedule_backfill(service, self.applied[service]["switched_at"])
         for service in started:
@@ -125,6 +133,12 @@ class Controller:
         end = switched_at + BACKFILL_MARGIN
         delay = max(0, end + BACKFILL_SETTLE - self.clock())
         self.schedule(delay, lambda: self.backfill(service, end))
+        self.schedule(delay, lambda: self._backfill_traces(service, end))
+
+    def _backfill_traces(self, service, end):
+        self.trace_backfill(service, end)
+        # Scheduled only now, so it cannot overlap a slow first pass.
+        self.schedule(TRACE_SECOND_PASS, lambda: self.trace_backfill(service, end))
 
     def _annotate(self, method, *args):
         if self.annotations is None:
@@ -156,7 +170,7 @@ class Controller:
         for name in ("apply_failures", "annotation_failures"):
             lines.append(f"# TYPE incident_mode_{name}_total counter")
             lines.append(f"incident_mode_{name}_total {counts.get(name, 0)}")
-        return "\n".join(lines) + "\n" + metrics_text()
+        return "\n".join(lines) + "\n" + log_metrics() + trace_metrics()
 
     def run(self, stop: threading.Event, interval: float = 2) -> None:
         while not stop.is_set():
