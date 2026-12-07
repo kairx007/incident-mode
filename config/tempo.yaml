@@ -1,0 +1,39 @@
+server:
+  http_listen_port: 3200
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+storage:
+  trace:
+    backend: local
+    blocklist_poll: 1m
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks
+
+backend_scheduler:
+  provider:
+    retention:
+      interval: 1m
+
+backend_worker:
+  compaction:
+    block_retention: ${BLOCK_RETENTION}
+    compacted_block_retention: 5m
+
+# Retention uses a block's end time. Keep buffer compaction windows short.
+overrides:
+  defaults:
+    compaction:
+      compaction_window: ${COMPACTION_WINDOW}
+
+usage_report:
+  reporting_enabled: false
