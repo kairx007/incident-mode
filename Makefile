@@ -38,3 +38,7 @@ validate: render
 
 test:
 	cd controller && python3 -m pytest -q
+
+# Serve Grafana publicly over HTTPS: make public PUBLIC_DOMAIN=grafana.example.com
+public: up
+	PUBLIC_DOMAIN=$(PUBLIC_DOMAIN) COMPOSE_ENV_FILES=.env,.env.local docker compose -f compose.yaml -f compose.public.yaml up -d proxy

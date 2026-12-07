@@ -44,3 +44,9 @@ ssh -i <key.pem> -N -L 3000:localhost:3000 ubuntu@<instance-public-ip>
 ```
 
 Then open http://localhost:3000.
+
+## Optional: public HTTPS access
+
+Point a DNS A record at the instance, open ports 80 and 443, then run
+`make public PUBLIC_DOMAIN=<name>`. Only Grafana is exposed. Log in as `admin` with
+`GRAFANA_ADMIN_PASSWORD` from `.env.local`.

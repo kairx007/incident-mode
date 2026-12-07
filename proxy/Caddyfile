@@ -1,0 +1,4 @@
+# Public HTTPS entry point. Only Grafana is exposed; Grafana requires a login.
+{$PUBLIC_DOMAIN} {
+	reverse_proxy grafana:3000
+}
