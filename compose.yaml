@@ -34,7 +34,8 @@ services:
       - --server.http.listen-addr=0.0.0.0:12345
       - --storage.path=/var/lib/alloy/data
       - --disable-reporting
-      - /etc/alloy/config.alloy
+      # Written by `make render` and by the controller.
+      - /etc/alloy/rendered/config.alloy
     volumes:
       - alloy-data:/var/lib/alloy/data
       - ./alloy:/etc/alloy:ro

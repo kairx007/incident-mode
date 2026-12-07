@@ -27,8 +27,11 @@ Loki's compactor deletes expired chunks asynchronously.
 Grafana provisions Prometheus, Pyroscope, and separate main and buffer datasources for Loki
 and Tempo. On the default Compose network, main and buffer use `loki:3100` and `loki-buffer:3100`
 for logs, and `tempo:4317` and `tempo-buffer:4317` for OTLP/gRPC traces. Services send to
-`alloy:4317` (gRPC) or `alloy:4318` (HTTP). `alloy/config.alloy` sends everything to the buffers.
+`alloy:4317` (gRPC) or `alloy:4318` (HTTP). `alloy/config.alloy.tmpl` sends everything to the buffers.
 On the way to main it drops DEBUG logs and samples traces (errors, slow and 5%).
+
+`./scripts/switch.py demo payment` switches payment to full detail and back, showing ingest
+rise and fall (about 3 minutes). Use `make up` to start: it renders the Alloy config first.
 
 Run `make down` to stop the stack. Named volumes retain its data.
 
