@@ -1,0 +1,56 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: incident-mode
+    receivers:
+      - uid: incident-mode-webhook
+        type: webhook
+        settings:
+          url: http://controller:8080/webhook
+          httpMethod: POST
+          hmacConfig:
+            secret: $WEBHOOK_SECRET
+            header: X-Grafana-Alerting-Signature
+            timestampHeader: X-Grafana-Alerting-Timestamp
+
+groups:
+  - orgId: 1
+    name: incident-mode
+    folder: Incident Mode
+    interval: 10s
+    rules:
+      - uid: payment-errors
+        title: Payment errors
+        condition: threshold
+        for: 0s
+        # No error series yet means no errors.
+        noDataState: OK
+        execErrState: KeepLast
+        annotations:
+          summary: payment is returning errors
+        # Timings for a live demo. The controller reads service_name from the query.
+        notification_settings:
+          receiver: incident-mode
+          group_wait: 1s
+          group_interval: 10s
+          repeat_interval: 1m
+        data:
+          - refId: errors
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 60, to: 0}
+            model:
+              refId: errors
+              instant: true
+              expr: >-
+                sum by (service_name) (rate(traces_span_metrics_calls_total{service_name="payment",
+                status_code="STATUS_CODE_ERROR"}[1m]))
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              refId: threshold
+              type: threshold
+              expression: errors
+              # More than about three failed spans a minute.
+              conditions:
+                - evaluator: {type: gt, params: [0.05]}

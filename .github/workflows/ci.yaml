@@ -1,4 +1,4 @@
-name: Compose, shell and Alloy checks
+name: Controller tests, Compose, shell and Alloy checks
 
 on: [push, pull_request]
 
@@ -17,3 +17,5 @@ jobs:
         run: make validate
       - name: Test the controller
         run: pipx run --spec 'pytest>=8' pytest -q -c controller/pyproject.toml controller/tests
+      - name: Build the controller image
+        run: docker compose build controller

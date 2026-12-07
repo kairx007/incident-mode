@@ -1,11 +1,25 @@
-.PHONY: up down check validate render test
+.PHONY: up down check validate render secrets test demo
 
 # Keeps whichever services are currently in Incident Mode.
+# The controller (another user) writes the rendered config, hence the chmod.
 render:
 	python3 controller/app/alloy.py render
+	chmod a+rwx alloy/rendered
 
-up: render
-	docker compose up -d --wait --wait-timeout 300
+up: render secrets
+	COMPOSE_ENV_FILES=.env,.env.local docker compose up -d --build --wait --wait-timeout 300
+
+# Random credentials, generated once into a git-ignored file.
+secrets: .env.local
+
+.env.local:
+	umask 077; for name in GRAFANA_ADMIN_PASSWORD WEBHOOK_SECRET OVERRIDE_TOKEN; do \
+	  value=$$(openssl rand -hex 24) || exit 1; echo "$$name=$$value"; \
+	done > $@.tmp && mv $@.tmp $@
+
+# Fails payment, waits for the switch, checks the evidence, then reverts.
+demo: up
+	python3 scripts/demo.py
 
 down:
 	docker compose down

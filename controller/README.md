@@ -19,17 +19,16 @@ Port 8080. State lives in `/data` (mount a volume).
 
 Backfill uses `http://loki-buffer:3100` and `http://loki:3100`.
 
-## Grafana setup
+## In the stack
 
-Webhook contact point, HMAC signature section: secret = `WEBHOOK_SECRET`, header
-`X-Grafana-Alerting-Signature`, timestamp header `X-Grafana-Alerting-Timestamp`
-(required; unsigned timestamps are rejected).
+`make up` generates `.env.local` (Grafana `admin` password, webhook secret,
+override token), builds the image and starts everything. Start the stack with
+`make up`, not plain `docker compose up`, or the controller has no secrets.
 
-Annotation token (a service account with the Editor role):
+- The `grafana-init` service creates the annotation token (`GRAFANA_TOKEN_FILE`).
+- `grafana/provisioning/alerting/` holds the payment error rule and the signed
+  webhook contact point.
+- A `grafana-data` volume made before this change keeps its old admin password,
+  so `grafana-init` fails. Set `GRAFANA_ADMIN_PASSWORD` in `.env.local` to it.
 
-```sh
-curl -u admin:$ADMIN_PASSWORD -H 'Content-Type: application/json' \
-  -d '{"name":"incident-mode","role":"Editor"}' http://127.0.0.1:3000/api/serviceaccounts
-curl -u admin:$ADMIN_PASSWORD -H 'Content-Type: application/json' \
-  -d '{"name":"controller"}' http://127.0.0.1:3000/api/serviceaccounts/<id>/tokens
-```
+Try the whole loop: `./demo-app/payment-failure.py 100%`, then `off`.
