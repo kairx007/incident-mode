@@ -1,3 +1,6 @@
+include:
+  - demo-app/compose.yaml
+
 x-health: &health
   interval: 15s
   timeout: 5s
@@ -21,9 +24,27 @@ x-tempo: &tempo
     test: ["CMD", "/tempo", "-health"]
 
 services:
+  alloy:
+    image: grafana/alloy:${ALLOY_VERSION:?}
+    mem_limit: 384m
+    # The demo exports to alloy:4317 and alloy:4318 on the Compose network.
+    ports: ["127.0.0.1:12345:12345"]
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+      - /etc/alloy/config.alloy
+    volumes:
+      - alloy-data:/var/lib/alloy/data
+      - ./alloy:/etc/alloy:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ' 200 ' <&3"]
+
   grafana:
     image: grafana/grafana:${GRAFANA_VERSION:?}
-    mem_limit: 640m
+    mem_limit: 768m
     ports: ["127.0.0.1:3000:3000"]
     volumes:
       - grafana-data:/var/lib/grafana
@@ -102,6 +123,7 @@ services:
       test: ["CMD", "/usr/bin/profilecli", "ready"]
 
 volumes:
+  alloy-data:
   grafana-data:
   prometheus-data:
   loki-data:
