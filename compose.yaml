@@ -17,7 +17,7 @@ x-loki: &loki
 
 x-tempo: &tempo
   image: grafana/tempo:${TEMPO_VERSION:?}
-  mem_limit: 384m
+  mem_limit: 1g
   command: ["-config.file=/etc/tempo.yaml", "-config.expand-env=true"]
   healthcheck:
     <<: *health
