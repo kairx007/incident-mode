@@ -1,0 +1,111 @@
+x-health: &health
+  interval: 15s
+  timeout: 5s
+  retries: 4
+  start_period: 60s
+  start_interval: 5s
+
+x-loki: &loki
+  image: grafana/loki:${LOKI_VERSION:?}
+  mem_limit: 384m
+  healthcheck:
+    <<: *health
+    test: ["CMD", "/usr/bin/loki", "-health"]
+
+x-tempo: &tempo
+  image: grafana/tempo:${TEMPO_VERSION:?}
+  mem_limit: 384m
+  command: ["-config.file=/etc/tempo.yaml", "-config.expand-env=true"]
+  healthcheck:
+    <<: *health
+    test: ["CMD", "/tempo", "-health"]
+
+services:
+  grafana:
+    image: grafana/grafana:${GRAFANA_VERSION:?}
+    mem_limit: 640m
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+
+  prometheus:
+    image: prom/prometheus:${PROMETHEUS_VERSION:?}
+    mem_limit: 320m
+    ports: ["127.0.0.1:9090:9090"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-remote-write-receiver
+    volumes:
+      - prometheus-data:/prometheus
+      - ./config/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD", "/bin/promtool", "check", "ready"]
+
+  loki:
+    <<: *loki
+    command: ["-config.file=/etc/loki/config.yaml"]
+    ports: ["127.0.0.1:3100:3100"]
+    volumes:
+      - loki-data:/loki
+      - ./config/loki.yaml:/etc/loki/config.yaml:ro
+
+  loki-buffer:
+    <<: *loki
+    command:
+      - -config.file=/etc/loki/config.yaml
+      - -store.retention=30m
+      - -querier.max-query-lookback=30m
+      - -ingester.max-chunk-age=5m
+      - -ingester.chunks-idle-period=1m
+      - -compactor.compaction-interval=1m
+      - -compactor.retention-delete-delay=2m
+    ports: ["127.0.0.1:3101:3100"]
+    volumes:
+      - loki-buffer-data:/loki
+      - ./config/loki.yaml:/etc/loki/config.yaml:ro
+
+  tempo:
+    <<: *tempo
+    environment:
+      BLOCK_RETENTION: 168h
+      COMPACTION_WINDOW: 1h
+    ports: ["127.0.0.1:3200:3200"]
+    volumes:
+      - tempo-data:/var/tempo
+      - ./config/tempo.yaml:/etc/tempo.yaml:ro
+
+  tempo-buffer:
+    <<: *tempo
+    environment:
+      BLOCK_RETENTION: 30m
+      COMPACTION_WINDOW: 5m
+    ports: ["127.0.0.1:3201:3200"]
+    volumes:
+      - tempo-buffer-data:/var/tempo
+      - ./config/tempo.yaml:/etc/tempo.yaml:ro
+
+  pyroscope:
+    image: grafana/pyroscope:${PYROSCOPE_VERSION:?}
+    mem_limit: 384m
+    ports: ["127.0.0.1:4040:4040"]
+    volumes:
+      - pyroscope-data:/data
+      - ./config/pyroscope.yaml:/etc/pyroscope/config.yaml:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD", "/usr/bin/profilecli", "ready"]
+
+volumes:
+  grafana-data:
+  prometheus-data:
+  loki-data:
+  loki-buffer-data:
+  tempo-data:
+  tempo-buffer-data:
+  pyroscope-data:
