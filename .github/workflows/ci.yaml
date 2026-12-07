@@ -1,4 +1,4 @@
-name: Compose and shell checks
+name: Compose, shell and Alloy checks
 
 on: [push, pull_request]
 
@@ -13,3 +13,5 @@ jobs:
       - run: docker compose config --quiet
       - name: Check shell syntax
         run: git ls-files -z '*.sh' | xargs -0 -r -n 1 bash -n
+      - name: Validate the Alloy config
+        run: make validate

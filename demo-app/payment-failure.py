@@ -3,9 +3,7 @@
 
 import argparse
 import json
-import os
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 path = Path(__file__).resolve().parent / "flags" / "demo.flagd.json"
 config = json.loads(path.read_text())
@@ -17,9 +15,6 @@ variant = parser.parse_args().variant
 
 if payment["defaultVariant"] != variant:
     payment["defaultVariant"] = variant
-    with NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as tmp:
-        json.dump(config, tmp, indent=2)
-        tmp.write("\n")
-        os.fchmod(tmp.fileno(), 0o644)
-    os.replace(tmp.name, path)
+    # Write in place: flagd loses its file watch if the file is replaced.
+    path.write_text(json.dumps(config, indent=2) + "\n")
 print(f"paymentFailure = {variant}")
