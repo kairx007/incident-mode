@@ -1,4 +1,8 @@
-// Base (normal mode) pipeline. Services send everything here and Alloy decides:
+// Rendered by controller/app/alloy.py into rendered/config.alloy: edit this file,
+// not that one. The @markers are replaced with rules for the services in Incident
+// Mode, which get 100% of traces and all log levels in main.
+//
+// Services send everything here and Alloy decides:
 //
 //   traces  -> span metrics (100%) | buffer Tempo (100%) | main Tempo (errors, slow, 5%)
 //   logs    -> buffer Loki (all levels) | main Loki (below INFO dropped)
@@ -95,6 +99,7 @@ otelcol.processor.tail_sampling "main" {
 	num_traces                  = 5000
 	expected_new_traces_per_sec = 50
 
+	// @incident-trace-policy
 	policy {
 		name = "errors"
 		type = "status_code"
@@ -133,7 +138,7 @@ otelcol.processor.filter "main" {
 
 	logs {
 		log_record = [
-			`severity_number != SEVERITY_NUMBER_UNSPECIFIED and severity_number < SEVERITY_NUMBER_INFO`,
+			`severity_number != SEVERITY_NUMBER_UNSPECIFIED and severity_number < SEVERITY_NUMBER_INFO/*@incident-log-condition*/`,
 		]
 	}
 

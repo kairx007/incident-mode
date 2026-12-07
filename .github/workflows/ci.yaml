@@ -15,3 +15,5 @@ jobs:
         run: git ls-files -z '*.sh' | xargs -0 -r -n 1 bash -n
       - name: Validate the Alloy config
         run: make validate
+      - name: Test the controller
+        run: pipx run --spec 'pytest>=8' pytest -q -c controller/pyproject.toml controller/tests

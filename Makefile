@@ -1,6 +1,10 @@
-.PHONY: up down check validate
+.PHONY: up down check validate render test
 
-up:
+# Keeps whichever services are currently in Incident Mode.
+render:
+	python3 controller/app/alloy.py render
+
+up: render
 	docker compose up -d --wait --wait-timeout 300
 
 down:
@@ -10,7 +14,13 @@ down:
 check:
 	./alloy/check.sh
 
-validate:
+# Validates the normal config and one with incident services.
+validate: render
 	docker compose config --quiet
-	docker compose run --rm --no-deps -T alloy validate /etc/alloy/config.alloy
-	docker compose run --rm --no-deps -T alloy fmt --test /etc/alloy/config.alloy
+	docker compose run --rm --no-deps -T alloy fmt --test /etc/alloy/config.alloy.tmpl
+	python3 controller/app/alloy.py render --output alloy/rendered/check.alloy payment checkout
+	docker compose run --rm --no-deps -T alloy validate /etc/alloy/rendered/check.alloy
+	docker compose run --rm --no-deps -T alloy validate /etc/alloy/rendered/config.alloy
+
+test:
+	cd controller && python3 -m pytest -q
