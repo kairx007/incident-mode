@@ -1,0 +1,17 @@
+[project]
+name = "incident-mode-controller"
+version = "0.1.0"
+description = "Switches one service to full-detail telemetry while it has an incident."
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
