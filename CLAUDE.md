@@ -68,3 +68,9 @@ M1 stack + telemetry (8 Dec) · M2 manual switch (9) · M3 controller + rails (1
 capture (12-13) · M5 dashboards + cost (14) · M6 benchmark + `make demo` (15-16) · M7 README with
 diagram, GIF, quickstart (17) · rehearsal + backup video (18).
 After each milestone, tell the user how to verify it in under 2 minutes.
+
+## Team working rules (from 7 Dec)
+- The user delegated completion: do not wait for phase approvals.
+- Builds run on the 8 GB Mac for now; the target stays EC2 (x86_64). Images must work on arm64 and amd64.
+- Only run containers for your own issue, use `COMPOSE_PROJECT_NAME=im-<issue>`, and `down` them when done.
+- Do not spawn subagents. Never force-push, commit secrets, prune Docker, or delete volumes you did not create.
