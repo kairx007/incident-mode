@@ -1,0 +1,15 @@
+name: Compose and shell checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - run: docker compose config --quiet
+      - name: Check shell syntax
+        run: git ls-files -z '*.sh' | xargs -0 -r -n 1 bash -n
