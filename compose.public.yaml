@@ -1,0 +1,16 @@
+# Optional: `make public` serves Grafana at https://$PUBLIC_DOMAIN.
+# Needs a DNS A record for that name and ports 80 and 443 open.
+services:
+  proxy:
+    image: caddy:2-alpine
+    mem_limit: 128m
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?set PUBLIC_DOMAIN}
+    volumes:
+      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+volumes:
+  caddy-data:
